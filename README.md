@@ -51,6 +51,7 @@ ids = token_sentence_ids(text, spans, encoding["offset_mapping"])
 - token は、最初の空白でない文字を含む文に属する（`" The"` の空白は見ない）。
 - 境界をまたぐ token（`reported.“By` の `.“`）は前の文に属する。
 - 特殊トークンと、空白だけの token（段落の間の改行など）は -1。
+- `offset_mapping` は先に `repair_offsets` で直す。llm-jp-3 の tokenizer は、続けて並んだ byte token（`\n\n` の `<0x0A>` 2 つなど）に、並び全体の範囲を与える。token の数が範囲の UTF-8 のバイト数と同じとき、各 token にそのバイトを含む文字の範囲を与える。`repair_offsets` は単独でも使える。
 
 ## 精度
 

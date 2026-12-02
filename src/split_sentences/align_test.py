@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from split_sentences import split_sentence_spans, token_sentence_ids
+from split_sentences import repair_offsets, split_sentence_spans, token_sentence_ids
 
 
 def test_leading_space_and_line_breaks():
@@ -59,3 +59,36 @@ def test_with_tokenizers(name):
     for i, (a, b) in zip(ids, encoding["offset_mapping"], strict=True):
         if i == -1:
             assert not text[a:b].strip()
+
+
+def test_repair_offsets_of_consecutive_byte_tokens():
+    # llm-jp-3: "\n\n" and "\t\n" are byte tokens sharing the span of the run.
+    assert repair_offsets("雨\n\n晴", [(0, 1), (1, 3), (1, 3), (3, 4)]) == [
+        (0, 1),
+        (1, 2),
+        (2, 3),
+        (3, 4),
+    ]
+    # A run of a newline and the four bytes of one character.
+    assert repair_offsets("。\n𠮷", [(0, 1)] + [(1, 3)] * 5) == [
+        (0, 1),
+        (1, 2),
+        (2, 3),
+        (2, 3),
+        (2, 3),
+        (2, 3),
+    ]
+
+
+def test_repair_offsets_keeps_other_offsets():
+    # Special tokens, the bytes of one character, and tokens as many as not
+    # the bytes (3 tokens on "ab") are kept.
+    offsets = [(0, 0), (0, 0), (0, 1), (1, 2), (1, 2), (1, 2), (1, 2)] + [(2, 4)] * 3
+    assert repair_offsets("雨𠮷ab", offsets) == offsets
+
+
+def test_sentence_ids_with_byte_tokens():
+    text = "晴れ。\n\n雨。"
+    spans = [(0, 3), (5, 7)]
+    offsets = [(0, 0), (0, 2), (2, 3), (3, 5), (3, 5), (5, 6), (6, 7)]
+    assert token_sentence_ids(text, spans, offsets) == [-1, 0, 0, -1, -1, 1, 1]
